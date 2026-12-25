@@ -1,0 +1,1 @@
+"""Restaurant menu API routes."""
