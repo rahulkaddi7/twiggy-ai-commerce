@@ -1,9 +1,29 @@
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+from app.api import api_router
 from app.config import settings
+from app.core.exceptions import TwiggyError
+from app.simulator.order_simulator import OrderSimulator
 
-app = FastAPI(title=settings.APP_NAME)
+order_simulator = OrderSimulator()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Manage background order simulator lifecycle on startup and shutdown."""
+    if settings.ENVIRONMENT != "test":
+        order_simulator.start()
+    try:
+        yield
+    finally:
+        await order_simulator.stop()
+
+
+app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -12,6 +32,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(TwiggyError)
+async def handle_twiggy_error(_request: Request, exc: TwiggyError) -> JSONResponse:
+    """Translate domain and guardrail exceptions into structured JSON responses."""
+    content: dict[str, object] = {"detail": exc.detail, "code": exc.code}
+    if exc.extra:
+        content["extra"] = exc.extra
+    return JSONResponse(status_code=exc.status_code, content=content)
+
+
+app.include_router(api_router)
 
 
 @app.get("/health")
