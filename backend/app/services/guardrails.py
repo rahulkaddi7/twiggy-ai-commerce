@@ -42,11 +42,13 @@ def normalize_allergen(raw: str) -> str:
 
 
 def find_allergen_conflict(dish: Dish, user_allergens: list[str]) -> str | None:
-    """Return the first conflicting allergen between user profile and dish, or None."""
+    """Return the first conflicting allergen (or 'unknown_allergens' if metadata is missing)."""
     user_set = {normalize_allergen(a) for a in (user_allergens or []) if str(a).strip()}
     if not user_set:
         return None
-    dish_set = {normalize_allergen(a) for a in (dish.allergens or []) if str(a).strip()}
+    if dish.allergens is None:
+        return "unknown_allergens"
+    dish_set = {normalize_allergen(a) for a in dish.allergens if str(a).strip()}
     overlap = sorted(user_set & dish_set)
     return overlap[0] if overlap else None
 
@@ -80,12 +82,34 @@ def validate_dish_for_user(dish: Dish, restaurant: Restaurant, profile: UserProf
         raise GuardrailViolationError(diet_error, code="DIET_VIOLATION")
 
     allergen_conflict = find_allergen_conflict(dish, profile.allergens)
+    if allergen_conflict == "unknown_allergens":
+        raise GuardrailViolationError(
+            f"'{dish.name}' has missing allergen metadata and cannot be served safely given your allergy profile.",
+            code="ALLERGEN_UNKNOWN",
+            extra={"dish_id": dish.id},
+        )
     if allergen_conflict:
         raise GuardrailViolationError(
             f"'{dish.name}' contains your allergen '{allergen_conflict}' and cannot be added.",
             code="ALLERGEN_VIOLATION",
             extra={"allergen": allergen_conflict, "dish_id": dish.id},
         )
+
+
+def evaluate_budget_status(total_amount: int, profile: UserProfile | None) -> tuple[bool, int, str | None]:
+    """Check whether total_amount fits user's default budget and build a warning if exceeded."""
+    user_budget = profile.budget if profile is not None else 500
+    within_budget = total_amount <= user_budget
+    warning = None
+    if not within_budget:
+        warning = f"Cart total (INR {total_amount}) exceeds your default budget of INR {user_budget}."
+    if total_amount > HIGH_VALUE_THRESHOLD_INR:
+        high_msg = (
+            f"Order total (INR {total_amount}) exceeds INR {HIGH_VALUE_THRESHOLD_INR} "
+            "and requires explicit confirmation."
+        )
+        warning = f"{warning} {high_msg}".strip() if warning else high_msg
+    return within_budget, user_budget, warning
 
 
 def sanitize_restaurant_description(description: str) -> str:

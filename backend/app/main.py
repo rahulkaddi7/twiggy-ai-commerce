@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from app.api import api_router
 from app.config import settings
 from app.core.exceptions import TwiggyError
+from app.mcp.server import mcp_http_app, mcp_server
 from app.simulator.order_simulator import OrderSimulator
 
 order_simulator = OrderSimulator()
@@ -14,13 +15,15 @@ order_simulator = OrderSimulator()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Manage background order simulator lifecycle on startup and shutdown."""
-    if settings.ENVIRONMENT != "test":
-        order_simulator.start()
-    try:
-        yield
-    finally:
-        await order_simulator.stop()
+    """Manage MCP Streamable HTTP session manager and background order simulator."""
+    mcp_http_app.prepare_session_manager()
+    async with mcp_server.session_manager.run():
+        if settings.ENVIRONMENT != "test":
+            order_simulator.start()
+        try:
+            yield
+        finally:
+            await order_simulator.stop()
 
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
@@ -50,3 +53,7 @@ app.include_router(api_router)
 def health_check() -> dict[str, str]:
     """Liveness endpoint for deployment health checks."""
     return {"status": "ok"}
+
+
+# Mount Streamable HTTP MCP endpoint at /mcp after REST routes
+app.mount("/", mcp_http_app)

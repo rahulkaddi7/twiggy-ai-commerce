@@ -23,7 +23,11 @@ from app.db.enums import CartStatus, OrderStatus
 from app.db.models import Cart, Order, OrderConfirmation, OrderItem, User
 from app.schemas.order import OrderItemOut, OrderListResponse, OrderOut, OrderPreviewOut
 from app.services.cart_service import build_cart_out, get_or_create_active_cart
-from app.services.guardrails import HIGH_VALUE_THRESHOLD_INR, validate_dish_for_user
+from app.services.guardrails import (
+    HIGH_VALUE_THRESHOLD_INR,
+    evaluate_budget_status,
+    validate_dish_for_user,
+)
 
 ALLOWED_ORDER_TRANSITIONS: dict[OrderStatus, set[OrderStatus]] = {
     OrderStatus.PLACED: {OrderStatus.ACCEPTED, OrderStatus.CANCELLED},
@@ -147,7 +151,9 @@ def preview_order(
     db.add(confirmation)
     db.commit()
 
-    user_budget = user.profile.budget if user.profile is not None else 500
+    within_budget, user_budget, budget_warning = evaluate_budget_status(
+        cart_out.total_amount, user.profile
+    )
     return OrderPreviewOut(
         confirmation_id=confirmation_id,
         expires_at=expires_at,
@@ -161,8 +167,9 @@ def preview_order(
         estimated_eta_minutes=cart_out.estimated_eta_minutes or 25,
         requires_high_value_reconfirm=requires_high_value,
         high_value_confirmed=confirmation.high_value_confirmed,
-        within_user_budget=cart_out.total_amount <= user_budget,
+        within_user_budget=within_budget,
         user_budget=user_budget,
+        budget_warning=budget_warning,
     )
 
 

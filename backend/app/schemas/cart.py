@@ -35,3 +35,6 @@ class CartOut(BaseModel):
     delivery_fee: int
     total_amount: int
     estimated_eta_minutes: int | None = None
+    within_user_budget: bool = True
+    user_budget: int = 500
+    budget_warning: str | None = None

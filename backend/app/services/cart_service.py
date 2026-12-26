@@ -14,7 +14,7 @@ from app.services.delivery_service import (
     estimate_delivery_eta,
     resolve_coordinates,
 )
-from app.services.guardrails import validate_dish_for_user
+from app.services.guardrails import evaluate_budget_status, validate_dish_for_user
 
 
 def _load_active_cart(db: Session, user_id: str) -> Cart | None:
@@ -85,6 +85,9 @@ def build_cart_out(cart: Cart, user: User) -> CartOut:
             restaurant_lng=cart.restaurant.lng,
         )
 
+    total_amount = subtotal + delivery_fee
+    within_budget, user_budget, budget_warning = evaluate_budget_status(total_amount, user.profile)
+
     return CartOut(
         id=cart.id,
         user_id=cart.user_id,
@@ -94,8 +97,11 @@ def build_cart_out(cart: Cart, user: User) -> CartOut:
         items=items_out,
         subtotal=subtotal,
         delivery_fee=delivery_fee,
-        total_amount=subtotal + delivery_fee,
+        total_amount=total_amount,
         estimated_eta_minutes=eta_minutes,
+        within_user_budget=within_budget,
+        user_budget=user_budget,
+        budget_warning=budget_warning,
     )
 
 
@@ -175,6 +181,9 @@ def update_item_quantity(
         if not cart.items:
             cart.restaurant_id = None
     else:
+        profile = _require_profile(user)
+        if cart.restaurant is not None:
+            validate_dish_for_user(target.dish, cart.restaurant, profile)
         target.quantity = quantity
 
     db.commit()

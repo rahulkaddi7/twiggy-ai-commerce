@@ -26,6 +26,7 @@ class OrderPreviewOut(BaseModel):
     high_value_confirmed: bool
     within_user_budget: bool
     user_budget: int
+    budget_warning: str | None = None
 
 
 class PlaceOrderRequest(BaseModel):

@@ -18,6 +18,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from app.config import settings  # noqa: E402
+from app.db import session as db_session  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
@@ -42,6 +43,7 @@ def test_db_session_factory(monkeypatch) -> Generator[sessionmaker[Session], Non
     Base.metadata.create_all(engine)
     factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     monkeypatch.setattr(seed_mod, "SessionLocal", factory)
+    monkeypatch.setattr(db_session, "SessionLocal", factory)
     seed_mod.seed_database()
 
     yield factory
