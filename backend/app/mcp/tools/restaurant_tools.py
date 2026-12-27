@@ -33,9 +33,25 @@ def register_restaurant_tools(server: MCPServer) -> None:
         structured_output=True,
     )
     async def search_restaurants(
-        search: Annotated[str | None, Field(description="Optional substring match on restaurant name.")] = None,
+        search: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional substring match on RESTAURANT NAME ONLY (never pass dish names like "
+                    "'biryani' or 'dosa' here). Leave null when searching for dishes."
+                )
+            ),
+        ] = None,
         city: Annotated[str | None, Field(description="City name (e.g. Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune).")] = None,
-        cuisine: Annotated[str | None, Field(description="Cuisine filter (e.g. South Indian, North Indian, Chinese, Biryani, Desserts).")] = None,
+        cuisine: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional cuisine filter (South Indian, North Indian, Chinese, Biryani, "
+                    "Street Food, Desserts, Healthy, Seafood). Omit or retry without cuisine if 0 results."
+                )
+            ),
+        ] = None,
         min_rating: Annotated[float | None, Field(ge=0, le=5, description="Minimum restaurant rating (0-5).")] = None,
         is_open: Annotated[bool | None, Field(description="Filter by currently open restaurants (true/false).")] = None,
         price_band: Annotated[int | None, Field(ge=1, le=4, description="Price tier from 1 (budget) to 4 (premium).")] = None,
