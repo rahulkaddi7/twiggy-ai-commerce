@@ -19,7 +19,7 @@ export default function ChatInput({ onSend, onStop, isStreaming }) {
   };
 
   return (
-    <div className="mt-3 flex items-end gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-xs">
+    <div className="mt-3 shrink-0 flex items-end gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-xs">
       <textarea
         rows={1}
         value={text}

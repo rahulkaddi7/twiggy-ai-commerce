@@ -7,13 +7,29 @@ export function useOrderTracking(token) {
   const [orders, setOrders] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLive, setIsLive] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
   const [error, setError] = useState("");
   const streamAbortRef = useRef(null);
+
+  const upsertOrder = useCallback((order) => {
+    if (!order?.id) return;
+    setActiveOrder(order);
+    setOrders((prev) => {
+      const exists = prev.some((o) => o.id === order.id);
+      if (exists) return prev.map((o) => (o.id === order.id ? order : o));
+      return [order, ...prev];
+    });
+    setLastUpdatedAt(order.status_updated_at || new Date().toISOString());
+  }, []);
 
   const refreshOrders = useCallback(async () => {
     if (!token) {
       setOrders([]);
       setActiveOrder(null);
+      setIsLive(false);
+      setLastUpdatedAt(null);
       return [];
     }
     setLoading(true);
@@ -29,6 +45,7 @@ export function useOrderTracking(token) {
         }
         return list[0] || null;
       });
+      setLastUpdatedAt(new Date().toISOString());
       return list;
     } catch (err) {
       setError(err.message || "Failed to load orders");
@@ -42,19 +59,10 @@ export function useOrderTracking(token) {
     refreshOrders();
   }, [refreshOrders]);
 
-  const upsertOrder = useCallback((order) => {
-    if (!order?.id) return;
-    setActiveOrder(order);
-    setOrders((prev) => {
-      const exists = prev.some((o) => o.id === order.id);
-      if (exists) return prev.map((o) => (o.id === order.id ? order : o));
-      return [order, ...prev];
-    });
-  }, []);
-
   const refreshSingleOrder = useCallback(
     async (orderId) => {
       if (!token || !orderId) return null;
+      setIsRefreshing(true);
       setError("");
       try {
         const fresh = await orderApi.get(token, orderId);
@@ -63,6 +71,8 @@ export function useOrderTracking(token) {
       } catch (err) {
         setError(err.message || "Could not refresh order");
         return null;
+      } finally {
+        setIsRefreshing(false);
       }
     },
     [token, upsertOrder]
@@ -90,11 +100,36 @@ export function useOrderTracking(token) {
       streamAbortRef.current = null;
     }
     if (!token || !activeOrder?.id || TERMINAL_STATUSES.has(activeOrder.status)) {
+      setIsLive(false);
       return undefined;
     }
 
     const controller = new AbortController();
     streamAbortRef.current = controller;
+    let pollTimer = null;
+    let disposed = false;
+
+    setIsLive(true);
+
+    const startPollingFallback = () => {
+      if (disposed || pollTimer) return;
+      pollTimer = setInterval(async () => {
+        if (disposed) return;
+        try {
+          const fresh = await orderApi.get(token, activeOrder.id);
+          if (!disposed && fresh?.id) {
+            upsertOrder(fresh);
+            if (TERMINAL_STATUSES.has(fresh.status)) {
+              setIsLive(false);
+              clearInterval(pollTimer);
+              pollTimer = null;
+            }
+          }
+        } catch {
+          // Keep retry active; manual refresh remains available
+        }
+      }, 6000);
+    };
 
     streamSSE(`/api/orders/${activeOrder.id}/stream`, {
       token,
@@ -102,16 +137,28 @@ export function useOrderTracking(token) {
       onEvent: ({ event, data }) => {
         if (event === "status" && data?.id) {
           upsertOrder(data);
+          if (TERMINAL_STATUSES.has(data.status)) {
+            setIsLive(false);
+          }
         }
       },
-    }).catch((err) => {
-      if (err?.name !== "AbortError") {
-        // Silent fallback: manual refresh button remains available
-      }
-    });
+    })
+      .then(() => {
+        if (!disposed && !controller.signal.aborted) {
+          startPollingFallback();
+        }
+      })
+      .catch((err) => {
+        if (!disposed && err?.name !== "AbortError") {
+          startPollingFallback();
+        }
+      });
 
     return () => {
+      disposed = true;
+      setIsLive(false);
       controller.abort();
+      if (pollTimer) clearInterval(pollTimer);
     };
   }, [token, activeOrder?.id, activeOrder?.status, upsertOrder]);
 
@@ -121,6 +168,9 @@ export function useOrderTracking(token) {
     setActiveOrder,
     upsertOrder,
     loading,
+    isRefreshing,
+    isLive,
+    lastUpdatedAt,
     error,
     refreshOrders,
     refreshSingleOrder,

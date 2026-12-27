@@ -1,10 +1,21 @@
-import { Bot, CheckCircle2, User as UserIcon } from "lucide-react";
+import { Bot, CheckCircle2, User as UserIcon, XCircle } from "lucide-react";
 import MarkdownText from "./MarkdownText";
 import OrderPreviewCard from "./OrderPreviewCard";
 import ToolTrace from "./ToolTrace";
 
-export default function ChatMessage({ message, isLatestPreview, isStreaming, onApprovePreview, onRejectPreview }) {
+export default function ChatMessage({
+  message,
+  ordersById = {},
+  isLatestPreview,
+  isStreaming,
+  onApprovePreview,
+  onRejectPreview,
+}) {
   const isUser = message.role === "user";
+  const liveOrder = message.order?.id
+    ? ordersById[message.order.id] || message.order
+    : message.order;
+  const orderCancelled = liveOrder?.status === "CANCELLED";
 
   if (isUser) {
     return (
@@ -52,13 +63,23 @@ export default function ChatMessage({ message, isLatestPreview, isStreaming, onA
           />
         )}
 
-        {message.order && (
-          <div className="mt-3 flex items-center justify-between rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/50 px-3.5 py-2.5 text-xs text-emerald-900 dark:text-emerald-200">
+        {liveOrder && (
+          <div
+            className={`mt-3 flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs ${
+              orderCancelled
+                ? "border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200"
+                : "border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200"
+            }`}
+          >
             <span className="flex items-center gap-2 font-medium">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              Order {message.order.id} — Status: <strong>{message.order.status}</strong>
+              {orderCancelled ? (
+                <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              )}
+              Order {liveOrder.id} — Status: <strong>{liveOrder.status}</strong>
             </span>
-            <span className="font-semibold">₹{message.order.total_amount}</span>
+            <span className="font-semibold">₹{liveOrder.total_amount}</span>
           </div>
         )}
       </div>

@@ -11,6 +11,7 @@ const SAMPLE_PROMPTS = [
 
 export default function ChatWindow({
   messages,
+  ordersById = {},
   isStreaming,
   error,
   memory,
@@ -20,17 +21,55 @@ export default function ChatWindow({
   onRejectPreview,
   onResetChat,
 }) {
-  const bottomRef = useRef(null);
+  const scrollRef = useRef(null);
+  const stickToBottomRef = useRef(true);
+  const lastUserMsgIdRef = useRef(null);
+  const initializedRef = useRef(false);
+
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottomRef.current = distanceFromBottom <= 64;
+  };
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = scrollRef.current;
+    if (!el) return;
+
+    if (messages.length === 0) {
+      initializedRef.current = false;
+      lastUserMsgIdRef.current = null;
+      stickToBottomRef.current = true;
+      return;
+    }
+
+    const latestUserMsg = [...messages].reverse().find((m) => m.role === "user");
+    const newUserTurn = Boolean(
+      latestUserMsg?.id && latestUserMsg.id !== lastUserMsgIdRef.current
+    );
+
+    if (latestUserMsg?.id) {
+      lastUserMsgIdRef.current = latestUserMsg.id;
+    }
+
+    if (!initializedRef.current || newUserTurn) {
+      initializedRef.current = true;
+      stickToBottomRef.current = true;
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+
+    if (stickToBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
   }, [messages, isStreaming]);
 
   const latestPreviewMsgId = [...messages].reverse().find((m) => m.preview)?.id;
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5">
+    <div className="flex flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
+      <div className="shrink-0 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-orange-500" />
           <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">Genie Assistant</span>
@@ -47,7 +86,7 @@ export default function ChatWindow({
       </div>
 
       {memory?.top_dishes?.length > 0 && messages.length === 0 && (
-        <div className="mx-4 mt-4 flex items-center justify-between gap-3 rounded-xl border border-orange-200 dark:border-orange-800/70 bg-orange-50 dark:bg-orange-950/50 px-3.5 py-2.5 text-xs text-orange-900 dark:text-orange-200">
+        <div className="shrink-0 mx-4 mt-4 flex items-center justify-between gap-3 rounded-xl border border-orange-200 dark:border-orange-800/70 bg-orange-50 dark:bg-orange-950/50 px-3.5 py-2.5 text-xs text-orange-900 dark:text-orange-200">
           <span>
             <strong>Your usual:</strong> {memory.top_dishes[0].dish_name} from{" "}
             {memory.top_dishes[0].restaurant_name}
@@ -62,7 +101,11 @@ export default function ChatWindow({
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4"
+      >
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center py-8">
             <div className="rounded-2xl bg-orange-100 dark:bg-orange-950/70 p-3 text-orange-600 dark:text-orange-400 mb-3">
@@ -93,6 +136,7 @@ export default function ChatWindow({
             <ChatMessage
               key={msg.id}
               message={msg}
+              ordersById={ordersById}
               isLatestPreview={Boolean(activePreviewId && msg.id === latestPreviewMsgId)}
               isStreaming={isStreaming}
               onApprovePreview={onApprovePreview}
@@ -106,7 +150,6 @@ export default function ChatWindow({
             {error}
           </div>
         )}
-        <div ref={bottomRef} />
       </div>
     </div>
   );

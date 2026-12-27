@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import CartPanel from "../components/cart/CartPanel";
 import OrderTracker from "../components/cart/OrderTracker";
 import ChatInput from "../components/chat/ChatInput";
@@ -30,10 +30,18 @@ export default function Genie() {
     activeOrder,
     setActiveOrder,
     upsertOrder,
+    isRefreshing: orderRefreshing,
+    isLive: orderLive,
+    lastUpdatedAt: orderUpdatedAt,
     error: orderError,
     refreshSingleOrder,
     cancelOrder,
   } = useOrderTracking(token);
+
+  const ordersById = useMemo(
+    () => Object.fromEntries(orders.map((order) => [order.id, order])),
+    [orders]
+  );
 
   const {
     messages,
@@ -82,13 +90,14 @@ export default function Genie() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-100 dark:bg-slate-950">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-slate-100 dark:bg-slate-950">
       <Navbar />
 
-      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-12">
-        <div className="flex h-[calc(100vh-6rem)] flex-col lg:col-span-8">
+      <main className="mx-auto grid w-full max-w-7xl flex-1 min-h-0 overflow-hidden grid-cols-1 grid-rows-[minmax(0,1.4fr)_minmax(0,1fr)] gap-4 p-4 lg:grid-cols-12 lg:grid-rows-1">
+        <div className="flex h-full min-h-0 flex-col overflow-hidden lg:col-span-8">
           <ChatWindow
             messages={messages}
+            ordersById={ordersById}
             isStreaming={isStreaming}
             error={chatError}
             memory={memory}
@@ -101,7 +110,7 @@ export default function Genie() {
           <ChatInput onSend={sendMessage} onStop={stopStreaming} isStreaming={isStreaming} />
         </div>
 
-        <aside className="space-y-4 lg:col-span-4">
+        <aside className="h-full min-h-0 overflow-y-auto space-y-4 pr-0.5 lg:col-span-4">
           <CartPanel
             cart={cart}
             loading={cartLoading}
@@ -119,6 +128,9 @@ export default function Genie() {
             onSelectOrder={setActiveOrder}
             onRefresh={refreshSingleOrder}
             onCancel={cancelOrder}
+            isRefreshing={orderRefreshing}
+            isLive={orderLive}
+            lastUpdatedAt={orderUpdatedAt}
             error={orderError}
           />
         </aside>
