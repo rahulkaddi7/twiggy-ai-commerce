@@ -9,10 +9,10 @@ export default function ChatMessage({ message, isLatestPreview, isStreaming, onA
   if (isUser) {
     return (
       <div className="flex justify-end gap-2.5">
-        <div className="max-w-[80%] rounded-2xl rounded-tr-sm bg-slate-900 px-4 py-2.5 text-sm text-white shadow-xs whitespace-pre-wrap">
+        <div className="max-w-[80%] rounded-2xl rounded-tr-sm bg-slate-900 dark:bg-orange-600 px-4 py-2.5 text-sm text-white shadow-xs whitespace-pre-wrap">
           {message.content}
         </div>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-700">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
           <UserIcon className="h-4 w-4" />
         </span>
       </div>
@@ -24,7 +24,7 @@ export default function ChatMessage({ message, isLatestPreview, isStreaming, onA
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white">
         <Bot className="h-4 w-4" />
       </span>
-      <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/80 p-4 shadow-xs">
         <ToolTrace tools={message.tools || []} />
 
         <div>
@@ -34,7 +34,7 @@ export default function ChatMessage({ message, isLatestPreview, isStreaming, onA
               isStreaming={message.status === "streaming"}
             />
           ) : (
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-slate-400 dark:text-slate-500">
               {message.status === "streaming" ? "Thinking..." : ""}
             </p>
           )}
@@ -53,9 +53,9 @@ export default function ChatMessage({ message, isLatestPreview, isStreaming, onA
         )}
 
         {message.order && (
-          <div className="mt-3 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
+          <div className="mt-3 flex items-center justify-between rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/50 px-3.5 py-2.5 text-xs text-emerald-900 dark:text-emerald-200">
             <span className="flex items-center gap-2 font-medium">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               Order {message.order.id} — Status: <strong>{message.order.status}</strong>
             </span>
             <span className="font-semibold">₹{message.order.total_amount}</span>

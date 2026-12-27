@@ -12,7 +12,7 @@ function renderInline(text, isStreaming = false) {
     if (!part) return null;
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-slate-900">
+        <strong key={idx} className="font-semibold text-slate-900 dark:text-slate-100">
           {part.slice(2, -2)}
         </strong>
       );
@@ -21,7 +21,7 @@ function renderInline(text, isStreaming = false) {
       return (
         <code
           key={idx}
-          className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[12px] text-slate-800"
+          className="rounded bg-slate-100 dark:bg-slate-900 px-1.5 py-0.5 font-mono text-[12px] text-slate-800 dark:text-slate-200"
         >
           {part.slice(1, -1)}
         </code>
@@ -110,11 +110,11 @@ export default function MarkdownText({ content, isStreaming = false }) {
   }
 
   return (
-    <div className="space-y-2 text-sm leading-relaxed text-slate-800">
+    <div className="space-y-2 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
       {blocks.map((block, bIdx) => {
         if (block.type === "heading") {
           return (
-            <h4 key={bIdx} className="pt-1 text-sm font-bold text-slate-900">
+            <h4 key={bIdx} className="pt-1 text-sm font-bold text-slate-900 dark:text-slate-100">
               {renderInline(block.text, isStreaming)}
             </h4>
           );
@@ -126,7 +126,7 @@ export default function MarkdownText({ content, isStreaming = false }) {
               {block.items.map((item, iIdx) => (
                 <div key={iIdx} className="space-y-1">
                   <div className="flex items-start gap-2">
-                    <span className="shrink-0 font-semibold text-slate-500">
+                    <span className="shrink-0 font-semibold text-slate-500 dark:text-slate-400">
                       {item.kind === "ol" ? `${item.marker}.` : "•"}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -134,7 +134,7 @@ export default function MarkdownText({ content, isStreaming = false }) {
                     </div>
                   </div>
                   {item.subItems.length > 0 && (
-                    <ul className="ml-5 space-y-0.5 border-l-2 border-slate-200 pl-3 text-[13px] text-slate-600">
+                    <ul className="ml-5 space-y-0.5 border-l-2 border-slate-200 dark:border-slate-700 pl-3 text-[13px] text-slate-600 dark:text-slate-400">
                       {item.subItems.map((sub, sIdx) => (
                         <li key={sIdx}>{renderInline(sub, isStreaming)}</li>
                       ))}
