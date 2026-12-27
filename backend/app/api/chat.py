@@ -13,6 +13,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from app.agent.graph import run_genie_turn, stream_genie_turn
 from app.agent.memory import get_user_preference_memory
+from app.core.rate_limit import enforce_chat_rate_limit
 from app.db.models import User
 from app.db.session import get_db
 from app.dependencies import get_current_user, oauth2_scheme
@@ -23,7 +24,7 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=2000)
+    message: str = Field(min_length=1, max_length=800)
     session_id: str = Field(default="default", min_length=1, max_length=64)
 
 
@@ -50,11 +51,12 @@ def get_chat_memory(
 @router.post("", response_model=ChatResponse)
 async def chat_turn(
     payload: ChatRequest,
+    request: Request,
     token: str = Depends(oauth2_scheme),
     current_user: User = Depends(get_current_user),
 ) -> ChatResponse:
     """Execute one non-streaming Genie conversational turn over MCP tools."""
-    _ = current_user
+    enforce_chat_rate_limit(request, current_user)
     result = await run_genie_turn(
         token=token,
         message=payload.message,
@@ -80,7 +82,7 @@ async def stream_chat_turn(
     current_user: User = Depends(get_current_user),
 ) -> EventSourceResponse:
     """Stream Genie tokens, tool execution traces, and cart updates over SSE."""
-    _ = current_user
+    enforce_chat_rate_limit(request, current_user)
 
     async def event_generator():
         try:

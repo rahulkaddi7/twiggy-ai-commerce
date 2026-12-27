@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4o-mini"
+    OPENAI_MAX_TOKENS: int = 500
+    CHAT_RATE_LIMIT_PER_MINUTE: int = 15
+    CHAT_IP_RATE_LIMIT_PER_MINUTE: int = 25
+    CHAT_DAILY_LIMIT_PER_USER: int = 60
     CORS_ORIGINS: str = "http://localhost:5173"
     CONFIRMATION_TTL_SECONDS: int = 300
     SIMULATOR_STEP_SECONDS: int = 15

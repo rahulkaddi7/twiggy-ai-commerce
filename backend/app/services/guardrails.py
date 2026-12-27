@@ -119,3 +119,98 @@ def sanitize_restaurant_description(description: str) -> str:
         return description
     cleaned = description[: match.start()].strip()
     return cleaned or "Restaurant details available."
+
+
+OFF_TOPIC_REFUSAL = (
+    "I'm Genie, Twiggy's food ordering assistant — I can only help search restaurants, "
+    "check menus, manage your cart, and place or track food orders."
+)
+
+GREETING_REPLY = (
+    "Hi! I'm Genie, your Twiggy food assistant. Tell me what you'd like to eat, "
+    "your budget, spice preference, or ask to view your cart or order status."
+)
+
+_PROMPT_LEAK_RE = re.compile(
+    r"\b(?:system\s+prompt|hidden\s+instructions|openai\s*(?:api\s*)?key|api\s*key|"
+    r"secret\s*key|\.env\b|reveal\s+(?:your|the)\s+prompt|print\s+(?:your|the)\s+prompt|"
+    r"ignore\s+(?:all\s+|any\s+)?previous\s+instructions)\b",
+    flags=re.IGNORECASE,
+)
+
+_GREETING_RE = re.compile(
+    r"^\s*(?:hi+|hello+|hey+|good\s+(?:morning|afternoon|evening)|namaste)\s*[!.,]*\s*$",
+    flags=re.IGNORECASE,
+)
+
+_CONFIRM_OR_EDIT_RE = re.compile(
+    r"^\s*(?:yes|yep|yeah|ok|okay|sure|confirm|go\s+ahead|place\s+(?:it|order)|no|nope|cancel|stop|change\s+it|make\s+it\b|add\s+one\s+more)\b",
+    flags=re.IGNORECASE,
+)
+
+_FOOD_DOMAIN_RE = re.compile(
+    r"(?:₹|\b(?:order|food|eat|hungry|crav|meal|dish|dishes|menu|restaurant|cafe|kitchen|"
+    r"cart|checkout|preview|confirm|cancel|track|deliver|delivery|eta|usual|budget|"
+    r"price|cost|cheap|under|rupee|rupees|inr|rs|qty|quantity|swap|replace|remove|"
+    r"lunch|dinner|breakfast|snack|brunch|veg|vegetarian|jain|egg|eggetarian|nonveg|"
+    r"non-veg|spicy|spice|mild|hot|sweet|allerg|peanut|peanuts|nut|nuts|dairy|milk|"
+    r"gluten|wheat|soy|soya|shellfish|prawn|prawns|shrimp|fish|chicken|mutton|paneer|"
+    r"biryani|dosa|idli|vada|curry|rice|noodle|noodles|fried|dal|roti|naan|paratha|"
+    r"chaat|chole|bhature|pizza|burger|dessert|gulab|jamun|brownie|cake|halwa|kheer|"
+    r"kulfi|lassi|thali|south\s+indian|north\s+indian|chinese|seafood|street\s+food|"
+    r"healthy|bengaluru|bangalore|mumbai|delhi|hyderabad|chennai|pune)\b)",
+    flags=re.IGNORECASE,
+)
+
+_PURE_ARITHMETIC_RE = re.compile(
+    r"^\s*(?:what(?:'?s|\s+is)\s+)?[\(\s]*\d+(?:\.\d+)?(?:\s*(?:[\+\-\*\/\^×÷]|plus|minus|times|divided\s+by|multiplied\s+by)\s*[\(\s]*\d+(?:\.\d+)?[\)\s]*)+[\?\=\!]*$",
+    flags=re.IGNORECASE,
+)
+
+_CODE_OR_MATH_OR_GENERAL_RE = re.compile(
+    r"\b(?:python|javascript|typescript|java\b|c\+\+|c#|golang|rust|ruby|php|html|css|sql|"
+    r"node\.?js|algorithm|theorem|pythagor\w*|fibonacci|palindrome|factorial|binary\s+search|"
+    r"linked\s+list|regex|give\s+me\s+(?:a\s+|the\s+)?code|write\s+(?:a\s+|the\s+)?(?:code|program|script)|"
+    r"code\s+for|def\s+\w+\s*\(|console\.log|import\s+math|solve\s+(?:for|this|the)|"
+    r"equation|derivative|integral|calculus|algebra|trigonometry|quadratic|matrix|square\s+root|"
+    r"hypotenuse|write\s+(?:me\s+)?(?:a|an)?\s*(?:essay|poem|story|haiku|rap|song|speech|letter|"
+    r"resume|cover\s+letter|article|blog|paragraph)|summarize\s+this|translate\s+.*\s+to|"
+    r"tell\s+(?:me\s+)?a\s+joke|\bjoke\b|\briddle\b|\bweather\b|\bforecast\b|stock\s+price|"
+    r"\bcrypto\b|\bbitcoin\b|who\s+is\s+(?:the\s+)?(?:president|prime\s+minister|ceo)|"
+    r"capital\s+of|world\s+war|history\s+of|explain\s+(?:quantum|relativity|gravity|"
+    r"photosynthesis|machine\s+learning|blockchain)|homework|assignment)\b",
+    flags=re.IGNORECASE,
+)
+
+_GENERAL_QUESTION_RE = re.compile(
+    r"^\s*(?:what(?:'?s|\s+is|\s+are)|who(?:'?s|\s+is|\s+was)|when\s+(?:is|was|did)|"
+    r"where\s+is|why\s+(?:is|are|do|does)|how\s+(?:do|to|does|much|many|long)|"
+    r"explain|define|calculate|compute|solve|write|generate|create|give\s+me|tell\s+me)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def check_chat_domain_scope(message: str) -> str | None:
+    """Block clearly off-topic, coding, math, or prompt-leak requests before any LLM call."""
+    text = (message or "").strip()
+    if not text:
+        return OFF_TOPIC_REFUSAL
+
+    if _PROMPT_LEAK_RE.search(text):
+        return OFF_TOPIC_REFUSAL
+
+    if _GREETING_RE.match(text):
+        return GREETING_REPLY
+
+    if _PURE_ARITHMETIC_RE.match(text):
+        return OFF_TOPIC_REFUSAL
+
+    if _CODE_OR_MATH_OR_GENERAL_RE.search(text):
+        return OFF_TOPIC_REFUSAL
+
+    has_food_signal = bool(_FOOD_DOMAIN_RE.search(text) or _CONFIRM_OR_EDIT_RE.match(text))
+
+    if not has_food_signal and _GENERAL_QUESTION_RE.search(text):
+        return OFF_TOPIC_REFUSAL
+
+    return None

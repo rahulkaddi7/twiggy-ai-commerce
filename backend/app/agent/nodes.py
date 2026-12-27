@@ -126,6 +126,7 @@ def build_openai_llm(*, streaming: bool = False) -> ChatOpenAI:
         model=settings.OPENAI_MODEL,
         api_key=settings.OPENAI_API_KEY,
         temperature=0,
+        max_tokens=settings.OPENAI_MAX_TOKENS,
         streaming=streaming,
     )
 

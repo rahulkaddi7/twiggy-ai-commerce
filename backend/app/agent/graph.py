@@ -31,6 +31,7 @@ from app.config import settings
 from app.db import session as db_session
 from app.dependencies import resolve_user_from_token
 from app.services.cart_service import view_cart as load_user_cart
+from app.services.guardrails import check_chat_domain_scope
 
 
 @dataclass
@@ -192,6 +193,19 @@ async def run_genie_turn(
     started = time.perf_counter()
     context_data = await anyio.to_thread.run_sync(_load_turn_context_sync, token, message)
 
+    scoped_reply = check_chat_domain_scope(message)
+    if scoped_reply is not None:
+        return GenieTurnResult(
+            reply=scoped_reply,
+            session_id=session_id,
+            tool_trace=[],
+            extracted_constraints=context_data["extracted_constraints"],
+            last_cart=context_data["last_cart"],
+            latency_ms=round((time.perf_counter() - started) * 1000.0, 2),
+            token_usage={"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+            estimated_cost_usd=0.0,
+        )
+
     active_llm = llm or (llm_factory() if llm_factory else build_openai_llm(streaming=False))
     thread_id = build_thread_id(context_data["user_id"], session_id)
     config = {"configurable": {"thread_id": thread_id}}
@@ -249,6 +263,24 @@ async def stream_genie_turn(
     started = time.perf_counter()
     context_data = await anyio.to_thread.run_sync(_load_turn_context_sync, token, message)
     yield {"event": "constraints", "data": context_data["extracted_constraints"]}
+
+    scoped_reply = check_chat_domain_scope(message)
+    if scoped_reply is not None:
+        yield {"event": "token", "data": {"content": scoped_reply}}
+        yield {
+            "event": "done",
+            "data": {
+                "reply": scoped_reply,
+                "session_id": session_id,
+                "tool_trace": [],
+                "extracted_constraints": context_data["extracted_constraints"],
+                "last_cart": context_data["last_cart"],
+                "latency_ms": round((time.perf_counter() - started) * 1000.0, 2),
+                "token_usage": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+                "estimated_cost_usd": 0.0,
+            },
+        }
+        return
 
     active_llm = llm or (llm_factory() if llm_factory else build_openai_llm(streaming=True))
     thread_id = build_thread_id(context_data["user_id"], session_id)

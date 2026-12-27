@@ -57,3 +57,8 @@ class GuardrailViolationError(TwiggyError):
 class ConfirmationRequiredError(TwiggyError):
     status_code = 409
     code = "CONFIRMATION_REQUIRED"
+
+
+class RateLimitError(TwiggyError):
+    status_code = 429
+    code = "RATE_LIMITED"
