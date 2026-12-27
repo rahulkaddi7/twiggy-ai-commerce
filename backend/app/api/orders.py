@@ -1,6 +1,13 @@
-from fastapi import APIRouter, Depends, status
-from sqlalchemy.orm import Session
+import asyncio
+import json
 
+import anyio
+from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy.orm import Session
+from sse_starlette.sse import EventSourceResponse
+
+from app.db import session as db_session
+from app.db.enums import OrderStatus
 from app.db.models import User
 from app.db.session import get_db
 from app.dependencies import get_current_user
@@ -71,6 +78,43 @@ def get_order_details(
 ) -> OrderOut:
     """Retrieve details and current status for a specific order."""
     return get_order(db, current_user, order_id)
+
+
+@router.get("/{order_id}/stream")
+async def stream_order_status(
+    order_id: str,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> EventSourceResponse:
+    """Stream live simulated order status updates over SSE until terminal state."""
+    initial = get_order(db, current_user, order_id)
+    user_id = current_user.id
+
+    def _fetch_latest() -> dict | None:
+        with db_session.SessionLocal() as poll_db:
+            user_row = poll_db.get(User, user_id)
+            if user_row is None:
+                return None
+            return get_order(poll_db, user_row, order_id).model_dump(mode="json")
+
+    async def event_generator():
+        last_status = initial.status.value
+        yield {"event": "status", "data": json.dumps(initial.model_dump(mode="json"))}
+
+        terminal = {OrderStatus.DELIVERED.value, OrderStatus.CANCELLED.value}
+        while last_status not in terminal:
+            await asyncio.sleep(2.0)
+            if await request.is_disconnected():
+                break
+            latest = await anyio.to_thread.run_sync(_fetch_latest)
+            if latest is None:
+                break
+            if latest["status"] != last_status:
+                last_status = latest["status"]
+                yield {"event": "status", "data": json.dumps(latest)}
+
+    return EventSourceResponse(event_generator())
 
 
 @router.post("/{order_id}/cancel", response_model=OrderOut)
